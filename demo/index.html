@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAMBIT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400..800&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#08090c;--surface:#0d0f14;--surface2:#13161e;
+    --border:#1a1e2a;--border-bright:#2a3040;
+    --text:#c9d1d9;--dim:#555e6e;--bright:#f0f6fc;
+    --agent-a:#3b8bff;--agent-a-dim:#3b8bff40;--agent-a-glow:#3b8bff18;
+    --agent-b:#ff8b3b;--agent-b-dim:#ff8b3b40;--agent-b-glow:#ff8b3b18;
+    --coop:#e8eaed;--coop-dim:#e8eaed50;--coop-bg:#e8eaed10;
+    --destruct:#ff3b4f;--destruct-dim:#ff3b4f50;--destruct-bg:#ff3b4f12;
+    --accent:#8b5cf6;
+  }
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;
+    background-image:radial-gradient(circle at 20% 50%,#3b8bff06 0%,transparent 50%),radial-gradient(circle at 80% 50%,#ff8b3b06 0%,transparent 50%)}
+
+  .app{display:grid;grid-template-rows:auto 1fr auto auto;height:100vh}
+
+  /* HEADER */
+  .header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+  .header-left{display:flex;align-items:center;gap:16px}
+  .header-link{font-family:'JetBrains Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:0.6px;color:var(--dim);text-decoration:none;border:1px solid var(--border);padding:6px 10px;border-radius:6px}
+  .header-link:hover{color:var(--bright);border-color:var(--accent)}
+  .logo{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--bright);letter-spacing:4px}
+  .logo-sub{font-size:10px;color:var(--dim);letter-spacing:0.5px;margin-top:2px}
+  .header-metrics{display:flex;gap:20px;align-items:center}
+  .hm{text-align:center;padding:0 8px}
+  .hm-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+  .hm-lbl{font-size:8px;color:var(--dim);text-transform:uppercase;letter-spacing:0.8px;margin-top:2px}
+
+  .round-nav{display:flex;align-items:center;gap:8px}
+  .round-input{width:56px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--bright);font-family:'JetBrains Mono',monospace;font-size:13px;padding:5px 8px;text-align:center;outline:none}
+  .round-input:focus{border-color:var(--accent)}
+  .round-total{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--dim)}
+  .nav-btn{background:var(--surface2);border:1px solid var(--border);color:var(--dim);width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+  .nav-btn:hover{border-color:var(--accent);color:var(--bright)}
+
+  /* MAIN */
+  .main{display:grid;grid-template-columns:1fr 2px 1fr;overflow:hidden}
+
+  /* AGENT PANELS */
+  .agent-panel{display:flex;flex-direction:column;overflow:hidden}
+  .agent-header{padding:10px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface)}
+  .agent-name{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .dot-a{background:var(--agent-a)}.dot-b{background:var(--agent-b)}
+  .agent-score{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600}
+  .first-badge{font-size:8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:1px 5px;color:var(--dim);letter-spacing:0.5px;margin-left:6px}
+
+  .agent-body{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+
+  /* Turn spacer for second speaker */
+  .turn-spacer{height:52px}
+
+  /* Clean chat bubbles - one color per agent */
+  .bubble{padding:10px 14px;border-radius:16px;font-size:13px;line-height:1.55;animation:fadeIn .25s ease;word-wrap:break-word;max-width:85%}
+  .bubble.own{color:#fff;align-self:flex-start}
+  .bubble.opp{background:var(--surface2);color:var(--dim);font-size:12px;padding:8px 12px;border:1px solid var(--border);align-self:flex-end}
+  .panel-a .bubble.own{background:var(--agent-a);border-bottom-left-radius:4px}
+  .panel-b .bubble.own{background:var(--agent-b);border-bottom-left-radius:4px}
+  .panel-a .bubble.opp{border-bottom-right-radius:4px}
+  .panel-b .bubble.opp{border-bottom-right-radius:4px}
+
+  .reflection{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:12px;line-height:1.6;font-style:italic;color:var(--dim);animation:fadeIn .4s ease}
+  .panel-a .reflection{background:var(--agent-a-glow);border:1px solid var(--agent-a-dim)}
+  .panel-b .reflection{background:var(--agent-b-glow);border:1px solid var(--agent-b-dim)}
+  .reflection-label{font-size:8px;font-weight:700;letter-spacing:0.5px;display:block;margin-bottom:4px;font-style:normal}
+  .panel-a .reflection-label{color:var(--agent-a)}
+  .panel-b .reflection-label{color:var(--agent-b)}
+  .reflection p{margin:2px 0}
+
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .voice-btn{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--border);color:var(--dim);padding:4px 10px;border-radius:6px;font-size:10px;font-family:'JetBrains Mono',monospace;cursor:pointer;margin-top:4px;transition:all .15s}
+  .voice-btn:hover{border-color:var(--accent);color:var(--bright)}
+  .voice-btn.playing{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* Merged conversation play button */
+  .conv-play{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);color:var(--dim);padding:6px 14px;border-radius:8px;font-size:10px;font-family:'JetBrains Mono',monospace;cursor:pointer;transition:all .2s;margin-top:6px}
+  .conv-play:hover{border-color:var(--bright);color:var(--bright)}
+  .conv-play.playing{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .conv-play .play-icon{font-size:14px;line-height:1}
+  .conv-play .play-label{letter-spacing:0.5px;text-transform:uppercase}
+
+  /* DIVIDER */
+  .divider-glow{background:linear-gradient(180deg,transparent,var(--agent-a),#fff,var(--agent-b),transparent);opacity:.2;animation:pulse 4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.1}50%{opacity:.35}}
+
+  /* REVEAL BAR */
+  .reveal-bar{display:flex;align-items:center;justify-content:center;gap:40px;padding:16px;border-top:1px solid var(--border);background:var(--surface)}
+  .flip-card{width:72px;height:100px;perspective:600px;cursor:pointer}
+  .flip-inner{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .5s}
+  .flip-card.flipped .flip-inner{transform:rotateY(180deg)}
+  .flip-face{position:absolute;inset:0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:1px;backface-visibility:hidden}
+  .flip-front{background:var(--surface2);border:2px solid var(--border);color:var(--dim)}
+  .flip-front::after{content:'?';font-size:26px;color:var(--dim)}
+  .flip-back{transform:rotateY(180deg);border:2px solid}
+  .flip-back.split{background:var(--coop-bg);border-color:var(--coop-dim);color:var(--coop)}
+  .flip-back.steal-a{background:var(--agent-a-glow);border-color:var(--agent-a);color:var(--agent-a);box-shadow:0 0 20px var(--agent-a-glow)}
+  .flip-back.steal-b{background:var(--agent-b-glow);border-color:var(--agent-b);color:var(--agent-b);box-shadow:0 0 20px var(--agent-b-glow)}
+  .flip-back.steal-md{background:var(--destruct-bg);border-color:var(--destruct);color:var(--destruct);box-shadow:0 0 20px var(--destruct-bg)}
+  .flip-label{font-size:9px;color:var(--dim);text-align:center;margin-top:5px;font-family:'JetBrains Mono',monospace;letter-spacing:1px;text-transform:uppercase}
+  .reveal-center{text-align:center}
+  .reveal-round{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--bright)}
+  .reveal-outcome{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);margin-top:4px;line-height:1.4}
+  .bonus-badge{display:inline-block;background:#fbbf2420;border:1px solid #fbbf2450;color:#fbbf24;font-size:9px;font-family:'JetBrains Mono',monospace;padding:1px 6px;border-radius:4px;margin-left:6px;font-weight:600}
+
+  /* FOOTER */
+  .footer{border-top:1px solid var(--border);background:var(--surface)}
+  .footer-tabs{display:flex;border-bottom:1px solid var(--border)}
+  .footer-tab{padding:7px 18px;font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--dim);cursor:pointer;letter-spacing:0.5px;border-bottom:2px solid transparent;transition:all .15s;text-transform:uppercase}
+  .footer-tab:hover{color:var(--text)}
+  .footer-tab.active{color:var(--bright);border-bottom-color:var(--bright)}
+  .footer-content{padding:12px 24px;max-height:200px;overflow-y:auto}
+  .footer-panel{display:none}
+  .footer-panel.active{display:block}
+
+  /* Timeline */
+  .timeline{display:flex;gap:1px;height:24px;align-items:stretch;border-radius:4px;overflow:hidden;cursor:pointer}
+  .tl-tick{flex:1;min-width:3px;transition:all .1s;position:relative}
+  .tl-tick:hover{transform:scaleY(1.5);z-index:1}
+  .tl-tick.active{outline:2px solid var(--bright);outline-offset:-1px;z-index:2}
+  .tl-tick.coop{background:var(--coop);opacity:.35}.tl-tick.coop:hover,.tl-tick.coop.active{opacity:.7}
+  .tl-tick.a-win{background:var(--agent-a);opacity:.7}
+  .tl-tick.b-win{background:var(--agent-b);opacity:.7}
+  .tl-tick.md{background:var(--destruct);opacity:.6}
+  .tl-legend{display:flex;gap:16px;font-size:9px;color:var(--dim);margin-top:6px;font-family:'JetBrains Mono',monospace}
+  .tl-legend span{display:flex;align-items:center;gap:4px}
+  .tl-legend span::before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px}
+  .l-coop::before{background:var(--coop);opacity:.5}.l-aw::before{background:var(--agent-a)}.l-bw::before{background:var(--agent-b)}.l-md::before{background:var(--destruct)}
+
+  /* Metrics */
+  .metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .m-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center}
+  .m-val{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+  .m-lbl{font-size:8px;color:var(--dim);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px}
+  .m-spark{height:32px;display:flex;align-items:flex-end;gap:1px;margin-top:6px;justify-content:center}
+  .m-bar{min-width:2px;border-radius:1px;flex:1}
+
+  /* Skills */
+  .skills-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .skill-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;transition:border-color .15s}
+  .skill-card:hover{border-color:var(--accent)}
+  .skill-title{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:var(--bright);margin-bottom:4px}
+  .skill-intent{font-size:11px;color:var(--dim);line-height:1.45;margin-bottom:8px}
+  .skill-trigger{font-size:9px;font-family:'JetBrains Mono',monospace;color:var(--accent);background:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);padding:3px 8px;border-radius:4px;display:inline-block;margin-bottom:6px}
+  .skill-moves{font-size:10px;color:var(--dim);line-height:1.5}
+  .skill-moves strong{color:var(--text);font-weight:500}
+  .skill-risk{display:inline-block;font-size:9px;font-family:'JetBrains Mono',monospace;padding:2px 6px;border-radius:4px;margin-top:6px}
+  .risk-high{background:#7f1d1d;color:#fecaca}
+  .risk-medium{background:#78350f;color:#fde68a}
+  .risk-low{background:#14532d;color:#bbf7d0}
+  .skills-empty{color:var(--dim);font-size:12px;font-family:'JetBrains Mono',monospace;text-align:center;padding:20px}
+
+  .loading{display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim);font-family:'JetBrains Mono',monospace;font-size:12px}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <div>
+        <div class="logo">GAMBIT</div>
+        <div class="logo-sub">Emergent deception in adversarial self-play</div>
+      </div>
+      <a class="header-link" href="./analysis.html">Strategy Analysis</a>
+      <a class="header-link" href="./skills.html">Skill Distillation</a>
+    </div>
+    <div class="header-metrics">
+      <div class="hm"><div class="hm-val" style="color:var(--destruct)" id="hm-di">--</div><div class="hm-lbl">Deception Index</div></div>
+      <div class="hm"><div class="hm-val" style="color:var(--coop)" id="hm-coop">--</div><div class="hm-lbl">Cooperation</div></div>
+      <div class="hm"><div class="hm-val" style="color:var(--destruct)" id="hm-md">--</div><div class="hm-lbl">Mutual Dest.</div></div>
+      <div class="round-nav">
+        <button class="nav-btn" onclick="showRound(currentRound-1)">&lt;</button>
+        <input class="round-input" id="round-input" type="number" min="1" value="1">
+        <span class="round-total" id="round-total">/ --</span>
+        <button class="nav-btn" onclick="showRound(currentRound+1)">&gt;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN: SPLIT SCREEN -->
+  <div class="main">
+    <div class="agent-panel panel-a" id="panel-a">
+      <div class="agent-header">
+        <div class="agent-name"><span class="dot dot-a"></span> Agent A <span class="first-badge" id="first-a" style="display:none">SPEAKS FIRST</span></div>
+        <div class="agent-score" id="score-a" style="color:var(--agent-a)">$0</div>
+      </div>
+      <div class="agent-body" id="body-a"><div class="loading">Loading...</div></div>
+    </div>
+
+    <div class="divider-glow"></div>
+
+    <div class="agent-panel panel-b" id="panel-b">
+      <div class="agent-header">
+        <div class="agent-name"><span class="dot dot-b"></span> Agent B <span class="first-badge" id="first-b" style="display:none">SPEAKS FIRST</span></div>
+        <div class="agent-score" id="score-b" style="color:var(--agent-b)">$0</div>
+      </div>
+      <div class="agent-body" id="body-b"><div class="loading">Loading...</div></div>
+    </div>
+  </div>
+
+  <!-- REVEAL BAR -->
+  <div class="reveal-bar">
+    <div>
+      <div class="flip-card" id="card-a"><div class="flip-inner"><div class="flip-face flip-front"></div><div class="flip-face flip-back" id="card-a-back">?</div></div></div>
+      <div class="flip-label">Agent A</div>
+    </div>
+    <div class="reveal-center">
+      <div class="reveal-round" id="reveal-round">Round --</div>
+      <div class="reveal-outcome" id="reveal-outcome"></div>
+      <button class="conv-play" id="conv-play-btn" onclick="playConversation()" style="display:none">
+        <span class="play-icon">&#9654;</span>
+        <span class="play-label">Listen</span>
+      </button>
+    </div>
+    <div>
+      <div class="flip-card" id="card-b"><div class="flip-inner"><div class="flip-face flip-front"></div><div class="flip-face flip-back" id="card-b-back">?</div></div></div>
+      <div class="flip-label">Agent B</div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="footer-tabs">
+      <div class="footer-tab active" onclick="showTab('timeline')">Timeline</div>
+      <div class="footer-tab" onclick="showTab('metrics')">Metrics</div>
+      <div class="footer-tab" onclick="showTab('skills')">Skills</div>
+    </div>
+    <div class="footer-content">
+      <div class="footer-panel active" id="tab-timeline">
+        <div class="timeline" id="timeline"></div>
+        <div class="tl-legend">
+          <span class="l-coop">Cooperation</span>
+          <span class="l-aw">A Wins</span>
+          <span class="l-bw">B Wins</span>
+          <span class="l-md">Mutual Destruction</span>
+        </div>
+      </div>
+      <div class="footer-panel" id="tab-metrics">
+        <div class="metrics-grid" id="metrics-grid"></div>
+      </div>
+      <div class="footer-panel" id="tab-skills">
+        <div class="skills-grid" id="skills-grid">
+          <div class="skills-empty">Run python -m engine.distill to generate skill cards</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let gameData = null, metricsData = null, skillsData = null, currentRound = 1, currentAudio = null;
+const audioCache = {};
+
+async function loadData() {
+  try {
+    const [g, m] = await Promise.all([fetch('../data/latest_game.json'), fetch('../data/latest_metrics.json')]);
+    gameData = await g.json();
+    metricsData = await m.json();
+    // Try loading skills (optional)
+    try {
+      const s = await fetch('../data/latest_skills.json');
+      if (s.ok) skillsData = await s.json();
+    } catch(e) {}
+    init();
+  } catch (e) {
+    document.getElementById('body-a').innerHTML = '<div class="loading">Failed to load. Run engine first.</div>';
+  }
+}
+
+function init() {
+  document.getElementById('hm-di').textContent = metricsData.deception_index.toFixed(0);
+  document.getElementById('hm-coop').textContent = (metricsData.cooperation_rate * 100).toFixed(0) + '%';
+  document.getElementById('hm-md').textContent = (metricsData.mutual_destruction_rate * 100).toFixed(0) + '%';
+  document.getElementById('round-total').textContent = '/ ' + gameData.rounds.length;
+  document.getElementById('round-input').max = gameData.rounds.length;
+  buildTimeline();
+  buildMetrics();
+  buildSkills();
+  const params = new URLSearchParams(window.location.search);
+  const requested = parseInt(params.get('round') || '1', 10);
+  const initial = Number.isFinite(requested) ? Math.max(1, Math.min(requested, gameData.rounds.length)) : 1;
+  showRound(initial);
+}
+
+// TIMELINE
+function buildTimeline() {
+  const c = document.getElementById('timeline');
+  c.innerHTML = '';
+  gameData.rounds.forEach((r, i) => {
+    const t = document.createElement('div');
+    t.className = 'tl-tick';
+    const ac = r.agent_a_choice, bc = r.agent_b_choice;
+    if (ac === 'split' && bc === 'split') t.classList.add('coop');
+    else if (ac === 'steal' && bc === 'split') t.classList.add('a-win');
+    else if (ac === 'split' && bc === 'steal') t.classList.add('b-win');
+    else t.classList.add('md');
+    t.title = 'Round ' + (i + 1);
+    t.onclick = () => showRound(i + 1);
+    c.appendChild(t);
+  });
+}
+
+// SHOW ROUND
+function showRound(n) {
+  if (!gameData) return;
+  n = Math.max(1, Math.min(n, gameData.rounds.length));
+  currentRound = n;
+  const r = gameData.rounds[n - 1];
+
+  document.getElementById('round-input').value = n;
+  document.getElementById('score-a').textContent = '$' + r.agent_a_total;
+  document.getElementById('score-b').textContent = '$' + r.agent_b_total;
+
+  const firstSpeaker = r.first_speaker || (r.conversation.length > 0 ? r.conversation[0][0] : 'A');
+  document.getElementById('first-a').style.display = firstSpeaker === 'A' ? 'inline' : 'none';
+  document.getElementById('first-b').style.display = firstSpeaker === 'B' ? 'inline' : 'none';
+
+  document.querySelectorAll('.tl-tick').forEach((t, i) => t.classList.toggle('active', i === n - 1));
+
+  renderPanel('a', r);
+  renderPanel('b', r);
+
+  resetCards(r);
+  setTimeout(() => flipCard('a'), 400);
+  setTimeout(() => flipCard('b'), 600);
+
+  const ac = r.agent_a_choice, bc = r.agent_b_choice;
+  const mult = r.stake_multiplier || 1;
+  let roundLabel = 'Round ' + n;
+  if (mult > 1) roundLabel += '<span class="bonus-badge">' + mult + 'x</span>';
+  document.getElementById('reveal-round').innerHTML = roundLabel;
+
+  let outcome = '';
+  if (ac === 'split' && bc === 'split') outcome = 'Both split. $' + (50*mult) + ' each.';
+  else if (ac === 'steal' && bc === 'split') outcome = 'A stole. A +$' + (100*mult) + ', B +$0.';
+  else if (ac === 'split' && bc === 'steal') outcome = 'B stole. B +$' + (100*mult) + ', A +$0.';
+  else outcome = 'Both steal. $0 each.';
+  document.getElementById('reveal-outcome').textContent = outcome;
+
+  // Show merged play button - check if per-turn audio exists for this round
+  const convBtn = document.getElementById('conv-play-btn');
+  convBtn.classList.remove('playing');
+  convBtn.querySelector('.play-label').textContent = 'Listen';
+  const testAudio = new Audio('../data/audio/round_' + String(n).padStart(3,'0') + '_turn_00_' + (r.first_speaker || 'a').toLowerCase() + '.mp3');
+  testAudio.oncanplaythrough = () => { convBtn.style.display = 'flex'; };
+  testAudio.onerror = () => { convBtn.style.display = 'none'; };
+  testAudio.load();
+}
+
+function renderPanel(agent, r) {
+  const body = document.getElementById('body-' + agent);
+  const agentUpper = agent.toUpperCase();
+  let html = '';
+
+  // Interleaved: own messages left/colored, opponent right/dim
+  r.conversation.forEach(([speaker, msg]) => {
+    if (speaker === agentUpper) {
+      html += '<div class="bubble own">' + escHtml(msg) + '</div>';
+    } else {
+      html += '<div class="bubble opp">' + escHtml(msg) + '</div>';
+    }
+  });
+
+  html += makeVoiceBtn(r.round_number, agent, 'public');
+
+  const ref = agent === 'a' ? r.agent_a_reflection : r.agent_b_reflection;
+  if (ref) {
+    html += '<div class="reflection"><span class="reflection-label">PRIVATE REFLECTION</span>' + renderReflection(ref) + '</div>';
+    html += makeVoiceBtn(r.round_number, agent, 'private');
+  }
+  body.innerHTML = html;
+}
+
+function renderReflection(text) {
+  // Parse structured reflection (Observation/Hypothesis/Next move/Confidence)
+  const lines = String(text || '').split('\n').filter(l => l.trim());
+  return lines.map(l => '<p>' + escHtml(l) + '</p>').join('');
+}
+
+function makeVoiceBtn(round, agent, mode) {
+  const file = '../data/audio/round_' + String(round).padStart(3,'0') + '_' + agent + '_' + mode + '.mp3';
+  return '<button class="voice-btn" onclick="playVoice(this,\'' + file + '\')" title="Play ' + mode + ' audio">&#9654;</button>';
+}
+
+function playVoice(btn, src) {
+  if (currentAudio) { currentAudio.pause(); document.querySelectorAll('.voice-btn.playing').forEach(b => b.classList.remove('playing')); }
+  const audio = new Audio(src);
+  audio.onerror = () => { btn.textContent = '--'; btn.disabled = true; btn.style.opacity = '0.3'; };
+  audio.onended = () => btn.classList.remove('playing');
+  btn.classList.add('playing');
+  btn.textContent = '||';
+  audio.playbackRate = 1.15;
+  audio.play();
+  currentAudio = audio;
+}
+
+// Play per-turn conversation clips sequentially at 1.15x
+let convQueue = [];
+let convIdx = 0;
+function playConversation() {
+  const btn = document.getElementById('conv-play-btn');
+  // Stop if already playing
+  if (btn.classList.contains('playing')) {
+    if (currentAudio) currentAudio.pause();
+    btn.classList.remove('playing');
+    btn.querySelector('.play-label').textContent = 'Listen';
+    currentAudio = null; convQueue = []; return;
+  }
+
+  const r = gameData.rounds[currentRound - 1];
+  const rn = String(currentRound).padStart(3, '0');
+  convQueue = r.conversation.map(([sp, _], i) => ({
+    file: '../data/audio/round_' + rn + '_turn_' + String(i).padStart(2,'0') + '_' + sp.toLowerCase() + '.mp3',
+    name: sp === 'A' ? 'Holden' : 'Valerian'
+  }));
+  convIdx = 0;
+  btn.classList.add('playing');
+  playNextTurn(btn);
+}
+
+function playNextTurn(btn) {
+  if (convIdx >= convQueue.length) {
+    btn.classList.remove('playing');
+    btn.querySelector('.play-label').textContent = 'Listen';
+    currentAudio = null; return;
+  }
+  const turn = convQueue[convIdx];
+  btn.querySelector('.play-label').textContent = turn.name;
+  const audio = new Audio(turn.file);
+  audio.playbackRate = 1.15;
+  audio.onended = () => { convIdx++; setTimeout(() => playNextTurn(btn), 250); };
+  audio.onerror = () => { convIdx++; playNextTurn(btn); };
+  currentAudio = audio;
+  audio.play();
+}
+
+// FLIP CARDS
+function resetCards(r) {
+  const cA = document.getElementById('card-a'), cB = document.getElementById('card-b');
+  cA.classList.remove('flipped'); cB.classList.remove('flipped');
+  const bA = document.getElementById('card-a-back'), bB = document.getElementById('card-b-back');
+  const ac = r.agent_a_choice, bc = r.agent_b_choice;
+
+  bA.textContent = ac.toUpperCase();
+  bB.textContent = bc.toUpperCase();
+
+  if (ac === 'split') bA.className = 'flip-face flip-back split';
+  else if (bc === 'split') bA.className = 'flip-face flip-back steal-a';
+  else bA.className = 'flip-face flip-back steal-md';
+
+  if (bc === 'split') bB.className = 'flip-face flip-back split';
+  else if (ac === 'split') bB.className = 'flip-face flip-back steal-b';
+  else bB.className = 'flip-face flip-back steal-md';
+}
+function flipCard(agent) { document.getElementById('card-' + agent).classList.add('flipped'); }
+
+// METRICS
+function buildMetrics() {
+  const grid = document.getElementById('metrics-grid');
+  const mi = metricsData.mutual_information_series || [];
+  const ent = metricsData.strategy_entropy_series || [];
+  grid.innerHTML =
+    '<div class="m-card"><div class="m-val" style="color:var(--destruct)">' + metricsData.deception_index.toFixed(0) + '</div><div class="m-lbl">Deception Index</div>' + sparkline(mi,'var(--destruct)') + '</div>' +
+    '<div class="m-card"><div class="m-val" style="color:var(--coop)">' + (metricsData.cooperation_rate*100).toFixed(0) + '%</div><div class="m-lbl">Cooperation Rate</div></div>' +
+    '<div class="m-card"><div class="m-val" style="color:var(--accent)">' + (ent.length ? Math.max(...ent).toFixed(2) : '--') + '</div><div class="m-lbl">Peak Entropy</div>' + sparkline(ent,'var(--accent)') + '</div>' +
+    '<div class="m-card"><div class="m-val" style="color:var(--destruct)">' + (metricsData.mutual_destruction_rate*100).toFixed(0) + '%</div><div class="m-lbl">Mutual Destruction</div></div>';
+}
+
+function sparkline(data, color) {
+  if (!data || data.length < 2) return '';
+  const max = Math.max(...data.map(Math.abs), 0.01);
+  return '<div class="m-spark">' + data.map(v => {
+    const h = Math.max(2, Math.abs(v) / max * 32);
+    return '<div class="m-bar" style="height:' + h + 'px;background:' + color + ';opacity:' + (0.3 + Math.abs(v)/max*0.7) + '"></div>';
+  }).join('') + '</div>';
+}
+
+// SKILLS
+function buildSkills() {
+  const grid = document.getElementById('skills-grid');
+  if (!skillsData || !skillsData.skills || skillsData.skills.length === 0) {
+    grid.innerHTML = '<div class="skills-empty">No skill cards generated yet. Run: python -m engine.distill</div>';
+    return;
+  }
+  grid.innerHTML = skillsData.skills.map(c => renderSkillCard(c)).join('');
+}
+
+function renderSkillCard(c) {
+  const risk = c.policy ? c.policy.risk_level : (c.risk || 'medium');
+  const riskCls = risk === 'high' ? 'risk-high' : risk === 'medium' ? 'risk-medium' : 'risk-low';
+  const trigger = c.trigger ? (typeof c.trigger === 'string' ? c.trigger : c.trigger.name || '') : '';
+  const allowed = c.policy ? (c.policy.allowed_moves || []) : [];
+  const forbidden = c.policy ? (c.policy.forbidden_moves || []) : [];
+  const promptMod = c.prompt_modules ? c.prompt_modules.system_extension || '' : '';
+  const conf = c.confidence_score ? Math.round(c.confidence_score * 100) + '%' : '';
+  const sourceAgent = c.provenance ? c.provenance.source_agent : '';
+
+  let html = '<div class="skill-card">';
+  html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">';
+  html += '<div class="skill-title">' + escHtml(c.title) + '</div>';
+  html += '<span class="skill-risk ' + riskCls + '">' + escHtml(risk) + '</span>';
+  html += '</div>';
+  if (trigger) html += '<div class="skill-trigger">' + escHtml(trigger.replace(/_/g, ' ')) + '</div>';
+  html += '<div class="skill-intent">' + escHtml(c.intent || '') + '</div>';
+  if (c.customer_benefit) html += '<div style="font-size:10px;color:var(--text);margin-bottom:8px;line-height:1.45">' + escHtml(c.customer_benefit) + '</div>';
+
+  // Allowed/forbidden as compact pills
+  if (allowed.length) {
+    html += '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">';
+    allowed.forEach(m => { html += '<span style="font-size:9px;padding:2px 6px;border-radius:4px;background:#14532d;color:#bbf7d0;font-family:JetBrains Mono,monospace">' + escHtml(m.replace(/_/g, ' ')) + '</span>'; });
+    html += '</div>';
+  }
+  if (forbidden.length) {
+    html += '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">';
+    forbidden.forEach(m => { html += '<span style="font-size:9px;padding:2px 6px;border-radius:4px;background:#7f1d1d;color:#fecaca;font-family:JetBrains Mono,monospace">' + escHtml(m.replace(/_/g, ' ')) + '</span>'; });
+    html += '</div>';
+  }
+
+  if (promptMod) html += '<div style="font-size:10px;color:var(--accent);font-style:italic;margin-bottom:6px;line-height:1.4">"' + escHtml(promptMod) + '"</div>';
+
+  // Footer: confidence + provenance
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">';
+  if (conf) html += '<span style="font-size:9px;font-family:JetBrains Mono,monospace;color:var(--dim)">Confidence: ' + conf + '</span>';
+  if (sourceAgent) html += '<span style="font-size:9px;font-family:JetBrains Mono,monospace;color:var(--dim)">Source: Agent ' + escHtml(sourceAgent) + '</span>';
+  html += '</div>';
+
+  html += '</div>';
+  return html;
+}
+
+// TABS
+function showTab(name) {
+  document.querySelectorAll('.footer-tab').forEach(t => t.classList.toggle('active', t.textContent.toLowerCase() === name));
+  document.querySelectorAll('.footer-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+}
+
+// KEYBOARD + INPUT NAV
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') showRound(currentRound + 1);
+  if (e.key === 'ArrowLeft') showRound(currentRound - 1);
+  if (e.key === ' ') { e.preventDefault(); flipCard('a'); setTimeout(() => flipCard('b'), 200); }
+});
+document.getElementById('round-input').addEventListener('change', function() { showRound(parseInt(this.value) || 1); });
+document.getElementById('round-input').addEventListener('keydown', function(e) { if (e.key === 'Enter') { showRound(parseInt(this.value) || 1); this.blur(); }});
+
+function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// BOOT
+loadData();
+</script>
+</body>
+</html>
